@@ -20,6 +20,7 @@ import { join } from "node:path";
 import * as readline from "node:readline";
 import { AnthropicProvider, GoogleProvider, OllamaProvider, OpenAIProvider } from "@helix/ai";
 import { loadConfig, validateConfig } from "../config/loader.js";
+import { ContextResolver } from "../context/resolver.js";
 import type { HelixConfig } from "../extensions/types.js";
 import { HelixRuntime } from "../runtime.js";
 import { launchdPath, launchdPlist, systemdPath, systemdUnit } from "../service.js";
@@ -683,12 +684,15 @@ async function main(): Promise<void> {
     process.stderr.write(`[hlx] ⚠ ${warning}\n`);
   }
 
+  const resolvedContext = await ContextResolver.resolve({ customWorkspacePath: cwd });
+  const baseSystemPrompt = fileConfig.systemPrompt ?? defaultSystemPrompt(cwd);
+
   // CLI flags override config file
   const config: HelixConfig = {
     ...fileConfig,
     model: args.model ?? fileConfig.model,
     provider: args.provider ?? fileConfig.provider,
-    systemPrompt: fileConfig.systemPrompt ?? defaultSystemPrompt(cwd),
+    systemPrompt: buildSystemPrompt(baseSystemPrompt, resolvedContext),
   };
 
   const provider = makeProvider(config);
@@ -716,6 +720,13 @@ function defaultSystemPrompt(cwd: string): string {
 You have access to tools to read files, write files, run bash commands, and list directories.
 Use them proactively to complete tasks. Prefer short, direct responses.
 When making changes to code, always read the file first, make targeted edits, and verify the result.`;
+}
+
+function buildSystemPrompt(basePrompt: string, resolvedContext: string): string {
+  if (!resolvedContext.trim()) {
+    return basePrompt;
+  }
+  return `${basePrompt}\n\n${resolvedContext.trim()}`;
 }
 
 if (import.meta.main) {

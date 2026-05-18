@@ -1,6 +1,8 @@
 // Public API for embedding hlx in other tools
 export { HelixRuntime } from "./runtime.js";
 export type { HelixRuntimeOptions } from "./runtime.js";
+export { ContextResolver } from "./context/resolver.js";
+export type { ContextOptions } from "./context/resolver.js";
 
 // Extension authoring API
 export type {
